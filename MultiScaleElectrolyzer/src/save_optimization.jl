@@ -32,7 +32,11 @@ function populate_optimization_result(model, solvetime, θ::Electrolyzer)
         time = solvetime
         vars = [:A, :e_tot, :h, :z_on, :z_sb, :z_off, :z_start, :z_replace]
         for v in vars
-            final_vals[v] = get_val(model, v)
+            try
+                final_vals[v] = get_val(model, v)
+            catch
+                final_vals[v] = Float64[]
+            end
         end
         LCOH = value.(model[:LCOH])
         
@@ -57,8 +61,8 @@ function save_optimization_result_to_json(result::OptimizationResult, filename::
         :λ_H => result.el.λ_H,
         :i => result.el.i,
         :λ_CAPEX_Plant => result.el.λ_CAPEX_Plant,
-        :λ_CAPEX_Stack => result.el.λ_CAPEX_Stack
-        # Only saving input parameters, derived parameters will be re-calculated on load
+        :λ_CAPEX_Stack => result.el.λ_CAPEX_Stack,
+        :ρ_sb => result.el.ρ_sb
     )
 
     # Convert OptimizationResult to a dictionary for JSON serialization
@@ -72,10 +76,13 @@ function save_optimization_result_to_json(result::OptimizationResult, filename::
         :el => electrolyzer_data # Nested electrolyzer data
     )
 
-    open((@__DIR__)*"/"*filename, "w") do f
+    # Relative paths are resolved against src/; absolute paths are used as given
+    path = isabspath(filename) ? filename : joinpath(@__DIR__, filename)
+    mkpath(dirname(path))
+    open(path, "w") do f
         JSON.print(f, data, 4) # Use 4-space indentation for readability
     end
-    println("OptimizationResult saved to $filename")
+    println("OptimizationResult saved to $path")
 end
 
 function read_optimization_result_from_json(filename::String)::OptimizationResult
@@ -122,7 +129,8 @@ function read_optimization_result_from_json(filename::String)::OptimizationResul
             electrolyzer_data_from_json["λ_H"],
             electrolyzer_data_from_json["i"],
             electrolyzer_data_from_json["λ_CAPEX_Plant"],
-            electrolyzer_data_from_json["λ_CAPEX_Stack"]
+            electrolyzer_data_from_json["λ_CAPEX_Stack"],
+            electrolyzer_data_from_json["ρ_sb"]
         )
 
     return OptimizationResult(final_value_results, mip_gap, objective_value, status_sym, elec, solvetime, LCOH)
@@ -131,6 +139,18 @@ end
 function pop_and_save(model, solvetime, θ::Electrolyzer, filename::String)
     res = populate_optimization_result(model, solvetime, θ)
     save_optimization_result_to_json(res, filename)
+end
+
+function run_and_save(label, θ, prices, path, solver; _saver=pop_and_save, kw...)
+    println("Running $label..."); flush(stdout)
+    try
+        t = @elapsed r = solver(θ, prices; kw...)
+        _saver(r, t, θ, path)
+        println("Saved $label."); flush(stdout)
+    catch e
+        @error "Case $label failed — skipping save." exception=(e, catch_backtrace())
+        flush(stderr)
+    end
 end
 
 

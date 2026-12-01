@@ -1,122 +1,87 @@
 include("electrolyzer_struct.jl")
 include("save_optimization.jl")
 include("formulation.jl")
-using CPUTime
 
-# Purpose of this is to just run the sensitivity analysis of the MS-elec work
+# Sensitivity analysis (Case Study 2) over an 11-year horizon.
+# All cases use η_startup = 0.0204/500 as the base value except the
+# startup degradation sweep (low_dst / high_dst), which intentionally varies it.
 
-# Import the data from the ERCOT ISO
-DAM_10yr = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_DAM_AVG_2014-2024.xlsx", "Sheet1"))
-spp_arr_DAM = Float64.(DAM_10yr[:, "SettlementPointPrice"])
+# Load 11-year ERCOT DAM average price series (no doubling)
+DAM_11yr = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_DAM_AVG_2014-2024.xlsx", "Sheet1"))
+spp_arr = Float64.(DAM_11yr[:, "SettlementPointPrice"])
 
-# DAM_10yr_pan = DataFrame(XLSX.readtable((@__DIR__)*"/ERCOT_west_test_sorted.xlsx", "Sheet1"))
-# spp_arr_DAM_pan = Float64.(DAM_10yr_pan[:, "SettlementPointPrice"])
+# Base electrolyzer — all parameters held fixed unless noted per case
+# ϕ=2.2 MW | ξ=0.65 | η_on=3.2 μV/hr | V_i=1.9 V | ℓ=10 yr
+# η_startup=0.0204/500 | λ_H=3 $/kg | i=5% | CAPEX_plant=1816 $/kW
+# CAPEX_stack=250 $/kW | ρ_sb=5%
+θ_base = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10,
+    0.0204/500, 3, 0.05, 1816*1000, 250*1000, 0.05)
 
-DAM_20yr_avg = vcat(spp_arr_DAM, spp_arr_DAM)
-# DAM_20yr_pan = vcat(spp_arr_DAM_pan, spp_arr_DAM_pan)
+# --- Operating Degradation: vary η_overpotential (D. Lim et al. 2021) ---
+θ_l_don = Electrolyzer(2.2, 0.65,
+    1.0/1000000,        # LB: 1.0 μV/hr
+    1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000, 0.05)
 
+θ_h_don = Electrolyzer(2.2, 0.65,
+    5.4/1000000,        # UB: 5.4 μV/hr
+    1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000, 0.05)
 
-# CASE STUDY 1: ERCOT PARTICIPATION
-################################################################################
-# Set up basecase electrolyzer 
-θ_basecase = Electrolyzer(2.2, #MW
-    0.65, # % LHV
-    3.2/1000000, # V/hr
-    1.9, # V
-    10, # lifetime
-    0.0204/500,  # start up deg (% LHV)
-    3, # $/kg H2
-    .05, # %
-    1816*1000, # plant cost 
-    250*1000,# stack cost
-    0.05) #sb %
+# --- Startup Degradation: vary η_startup ---
+θ_l_dst = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10,
+    0.0,                # LB: 0 μV/start
+    3, 0.05, 1816*1000, 250*1000, 0.05)
 
+θ_h_dst = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10,
+    0.0204*3/500,       # UB: 3× baseline = 122.4 μV/start
+    3, 0.05, 1816*1000, 250*1000, 0.05)
 
-# t_basecase = @CPUelapsed basecase = run_3st_opt(θ_basecase, DAM_20yr_avg)
-# pop_and_save(basecase, t_basecase ,θ_basecase, "../data/casestudy2/basecase.JSON")
+# --- Electrical Efficiency: vary ξ_start (DOE targets) ---
+θ_l_eff = Electrolyzer(2.2,
+    0.60,               # LB: 60% LHV
+    3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000, 0.05)
 
-# CASE STUDY 2: SENSITIVITY ANALYSIS
-################################################################################
+θ_h_eff = Electrolyzer(2.2,
+    0.70,               # UB: 70% LHV
+    3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000, 0.05)
 
-# Tornado Plot:
-# Varying these parameters: 
-# % LHV - 0.60, 0.70
-# δ_on - 1.0 μV/hr, 5.0 μV/hr
-# δ_start - 
-# ψ^stack
+# --- Standby Load: vary ρ_sb ---
+θ_l_sb = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000,
+    0.01)               # LB: 1%
 
-# Semi arbitrary - DOE
-# θ_l_eff = Electrolyzer(2.2,
-#     0.60, # % LHV
-#     3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000, 0.05)
-# θ_h_eff = Electrolyzer(2.2,
-#     0.70, # % LHV
-#     3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000, 0.05)
+θ_h_sb = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000, 250*1000,
+    0.10)               # UB: 10%
 
-# D. Lim et al 2021
-θ_l_don = Electrolyzer(2.2, 0.65, 
-    1.0/1000000, 
-    1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000, 0.05)
-θ_h_don = Electrolyzer(2.2, 0.65, 
-    5.4/1000000, 
-    1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000, 0.05)
+# --- Stack Cost: vary λ_CAPEX_Stack (Krishnan et al. 2023) ---
+θ_l_stk = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000,
+    150*1000,           # LB: $150/kW
+    0.05)
 
-# Arbitrary
-# θ_l_dst = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 
-#     0.0,
-#     3,.05, 1816*1000, 250*1000, 0.05)
-# θ_h_dst = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 
-#     0.0204*3/500,
-#     3,.05, 1816*1000, 250*1000, 0.05)
+θ_h_stk = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500, 3, 0.05, 1816*1000,
+    350*1000,           # UB: $350/kW
+    0.05)
 
-# Semi arbitrary, also Krishnan et al. 2023
-# θ_l_stk = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 
-#     150*1000, 0.05) #
-# θ_h_stk = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 
-#     350*1000, 0.05)
+# Run the baseline and all 10 cases and save to data/tornado/.
+# sb cases use a relaxed 3% gap consistent with prior results.
+# run_and_save is defined in save_optimization.jl. Each case is wrapped in
+# try/catch there: Gurobi MEMORY_LIMIT returns normally (best solution is saved
+# at the achieved gap); Julia-level exceptions are logged and skipped so the
+# remaining cases still run.
 
-θ_l_sb = Electrolyzer(2.2, 0.65,3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000,
-    0.01) #
+TORNADO = (@__DIR__)*"/../data/tornado/"
 
-θ_h_sb = Electrolyzer(2.2, 0.65, 3.2/1000000, 1.9, 10, 0.0204/500,3,.05, 1816*1000, 250*1000,
-    0.1) # 
+run_and_save("baseline", θ_base,   spp_arr, TORNADO*"baseline.JSON",  run_3st_opt)
+run_and_save("low_don",  θ_l_don,  spp_arr, TORNADO*"low_don.JSON",  run_3st_opt)
+run_and_save("high_don", θ_h_don,  spp_arr, TORNADO*"high_don.JSON", run_3st_opt)
+run_and_save("low_dst",  θ_l_dst,  spp_arr, TORNADO*"low_dst.JSON",  run_3st_opt)
+run_and_save("high_dst", θ_h_dst,  spp_arr, TORNADO*"high_dst.JSON", run_3st_opt)
+run_and_save("low_eff",  θ_l_eff,  spp_arr, TORNADO*"low_eff.JSON",  run_3st_opt)
+run_and_save("high_eff", θ_h_eff,  spp_arr, TORNADO*"high_eff.JSON", run_3st_opt)
+run_and_save("low_sb",   θ_l_sb,   spp_arr, TORNADO*"low_sb.JSON",   run_3st_opt, gap=0.03)
+run_and_save("high_sb",  θ_h_sb,   spp_arr, TORNADO*"high_sb.JSON",  run_3st_opt, gap=0.03)
+run_and_save("low_stk",  θ_l_stk,  spp_arr, TORNADO*"low_stk.JSON",  run_3st_opt)
+run_and_save("high_stk", θ_h_stk,  spp_arr, TORNADO*"high_stk.JSON", run_3st_opt)
 
+# Two-state (on/off, no standby) model at baseline parameters (Table 6)
+run_and_save("base_avg_2st", θ_base, spp_arr, TORNADO*"base_avg_2st.JSON", run_2st_opt)
 
-# Run and save the results 
-# (save in between to reduce chance of memory limitations ruining results)
-# Efficiency
-# t_l_eff = @CPUelapsed l_eff = run_3st_opt(θ_l_eff, DAM_20yr_avg)
-# pop_and_save(l_eff,t_l_eff, θ_l_eff,  "../data/casestudy2/low_eff.JSON")
-
-# t_h_eff = @CPUelapsed h_eff = run_3st_opt(θ_h_eff, DAM_20yr_avg)
-# pop_and_save(h_eff, t_h_eff, θ_h_eff, "../data/casestudy2/high_eff.JSON")
-
-# On Degradation
-# t_l_don = @CPUelapsed l_don = run_3st_opt(θ_l_don, DAM_20yr_avg)
-# pop_and_save(l_don, t_l_don, θ_l_don , "../data/casestudy2/low_don.JSON")
-# t_h_don = @CPUelapsed h_don = run_3st_opt(θ_h_don, DAM_20yr_avg)
-# pop_and_save(h_don, t_h_don, θ_h_don , "../data/casestudy2/high_don.JSON")
-
-# Start Degradation
-# t_l_dst = @CPUelapsed l_dst = run_3st_opt(θ_l_dst, DAM_20yr_avg)
-# pop_and_save(l_dst, t_l_dst, θ_l_dst , "/../data/casestudy2/low_dst.JSON")
-# t_h_dst = @CPUelapsed h_dst = run_3st_opt(θ_h_dst, DAM_20yr_avg)
-# pop_and_save(h_dst, t_h_dst ,θ_h_dst, "../data/casestudy2/high_dst.JSON")
-
-# Stack Cost
-# t_l_stk = @CPUelapsed l_stk = run_3st_opt(θ_l_stk, DAM_20yr_avg)
-# pop_and_save(l_stk, t_l_stk, θ_l_stk , "../data/casestudy2/low_stk.JSON")
-# t_h_dst = @CPUelapsed h_stk = run_3st_opt(θ_h_stk, DAM_20yr_avg)
-# pop_and_save(h_stk, t_h_dst ,θ_h_stk, "../data/casestudy2/high_stk.JSON")
-
-# SB %
-# t_l_sb = @CPUelapsed l_sb = run_3st_opt(θ_l_sb, DAM_20yr_avg, gap=0.03)
-# pop_and_save(l_sb, t_l_sb, θ_l_sb , "../data/tornado/low_sb.JSON")
-# t_h_sb = @CPUelapsed h_sb = run_3st_opt(θ_h_sb, DAM_20yr_avg, gap=0.03)
-# pop_and_save(h_sb, t_h_sb ,θ_h_sb, "../data/tornado/high_sb.JSON")
-
-
-t_no_sb = @CPUelapsed no_sb = run_2st_opt(θ_basecase, DAM_20yr_avg, gap=0.03)
-pop_and_save(no_sb, t_no_sb, θ_basecase, "../data/tornado/no_sb.JSON")
-
-################################################################################
+println("Done. Sensitivity run complete — check data/tornado/ for results.")

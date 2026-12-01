@@ -287,7 +287,7 @@ function plot_A_compare(A_flex::Vector{Float64}, A_const::Vector{Float64},
         dates        = nothing,
         flex_color   = :crimson,
         const_color  = :steelblue,
-        price_color  = :darkorange,
+        price_color  = :black,
         flex_label   = "Flexible",
         const_label  = "Non-flexible")
 
@@ -339,7 +339,8 @@ function plot_A_compare(A_flex::Vector{Float64}, A_const::Vector{Float64},
 
     # Left axis: both efficiency loss curves
     p = plot(t, ΔA_flex_slice;
-        ylabel       = "Cumulative Efficiency Loss (% LHV)",
+        ylabel       = "Relative Cumulative Degradation (% LHV)",
+        
         xlabel       = xlabel_str,
         xticks       = xticks_val,
         title        = title,
@@ -357,14 +358,14 @@ function plot_A_compare(A_flex::Vector{Float64}, A_const::Vector{Float64},
         label     = const_label,
         color     = const_color,
         linewidth = 1.2,
-        fillrange = 0,
-        fillalpha = 0.15,
-        fillcolor = const_color)
-
+        # fillrange = 0,
+        # fillalpha = 0.15,
+        # fillcolor = const_color)
+        )
     # Right axis: electricity price
     p2 = twinx(p)
     plot!(p2, t, price[t];
-        ylabel          = "Electricity Price (\$/MWh)",
+        ylabel          = "LMP (\$/MWh)",
         label           = false,
         color           = price_color,
         linewidth       = 0.6,
@@ -380,9 +381,12 @@ A_avg_const, _ = load_result(joinpath(data_dir, "ercot", "base_avg_constant.JSON
 
 p9 = plot_A_compare(A_avg, A_avg_const, spp_arr_DAM;
     # title       = "Cumulative Efficiency Loss: Flexible vs. Non-Flexible (2022)",
-    t_start     = y22_start,
-    t_end       = y22_end,
-    dates       = _dates_all[y22_start:y22_end])
+    t_start     = y22_start+500,
+    t_end       = y22_end+500,
+    dates       = _dates_all[y22_start:y22_end],
+    price_color = :red,
+    const_color = :skyblue,
+    flex_color=:midnightblue)
 savefig(p9, joinpath(fig_dir, "efficiency_flex_vs_const_2022.svg"))
 
 println("All efficiency-vs-price plots saved to plots/figures/")
@@ -441,7 +445,8 @@ function plot_e_compare(e_flex::Vector{Float64}, e_const::Vector{Float64},
                     push!(tick_labs, day_names[Dates.dayofweek(d)])
                 end
             end
-            xlabel_str = string(first(dates)) * " – " * string(last(dates))
+            # xlabel_str = string(first(dates)) * " – " * string(last(dates))
+            xlabel_str = "Time (days)"
         elseif length(unique(Dates.year.(dates))) == 1
             # Single year: one tick per month
             seen_months = Set{Int}()
@@ -497,6 +502,9 @@ function plot_e_compare(e_flex::Vector{Float64}, e_const::Vector{Float64},
         right_margin = 12Plots.mm,
         bottom_margin = 10Plots.mm,
         size         = (900, 600))
+    
+    plot!(t, ones(length(e_flex[t]))*2.2*0.05, linestyle=:dash,color=:sienna, label=false)
+
 
     # plot!(p, t, e_const[t];
     #     label     = const_label,
@@ -542,7 +550,7 @@ p10 = plot_e_compare(e_avg_flex, e_avg_const, spp_arr_DAM;
     t_start = wk_start,
     t_end   = wk_end,
     dates   = _dates_all[wk_start:wk_end],
-    price_color = :black
+    price_color = :dodgerblue4
     )
 savefig(p10, joinpath(fig_dir, "power_flex_vs_const_week.pdf"))
 

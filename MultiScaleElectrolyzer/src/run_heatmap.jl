@@ -10,10 +10,10 @@ DAM_10yr = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_DAM_AVG_2014-2024
 spp_arr_DAM = Float64.(DAM_10yr[:, "SettlementPointPrice"])
 DAM_20yr_avg = vcat(spp_arr_DAM, spp_arr_DAM)
 
-efficiencies = [0.60]
-# efficiencies = [0.65, 0.70, 0.75]
-# op_degrads = [0, 1.6, 3.2, 4.8, 6.4, 8.0, 10.0]
-op_degrads = [1.6, 10.0]
+# 4 x 7 = 28 grid points (Figure 8). Each point is an 11-year solve; trim these
+# lists to run a subset.
+efficiencies = [0.60, 0.65, 0.70, 0.75]
+op_degrads = [0.0, 1.6, 3.2, 4.8, 6.4, 8.0, 10.0] # μV/hr
  
 for e in efficiencies 
     for d in op_degrads

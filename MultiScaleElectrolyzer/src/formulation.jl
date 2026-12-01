@@ -5,7 +5,7 @@ include("electrolyzer_struct.jl")
 """
 Function to run the model as a 3-state problem (on/off/sb)
 """
-function run_3st_opt(θ::Electrolyzer, spp_array; gap=0.01)
+function run_3st_opt(θ::Electrolyzer, spp_array; gap=0.01, solve=true)
     model = Model(Gurobi.Optimizer)
     ϕ = θ.ϕ # nominal capacity
     α_max = θ.α_max
@@ -119,17 +119,18 @@ function run_3st_opt(θ::Electrolyzer, spp_array; gap=0.01)
     # set_optimizer_attribute(model, "TimeLimit", 500)
 
     @expression(model, factor[y in years], (1/(1+ρ)^(y-1)))
-    @expression(model, LCOH_num, λ_CAPEX + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
+    @expression(model, LCOH_num, cap_exp + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH_den, sum(factor[y]*sum(h[t] for t in y_k) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH, LCOH_num/LCOH_den)
 
 
-    optimize!(model)
+    # solve=false returns the built model so callers can set extra attributes before optimizing
+    solve && optimize!(model)
 
     return model
 end
 
-function run_3st_opt_constant(θ::Electrolyzer, spp_array; gap=0.01)
+function run_3st_opt_constant(θ::Electrolyzer, spp_array; gap=0.01, solve=true)
     model = Model(Gurobi.Optimizer)
     ϕ = θ.ϕ # nominal capacity
     α_max = θ.α_max
@@ -238,7 +239,7 @@ function run_3st_opt_constant(θ::Electrolyzer, spp_array; gap=0.01)
     @expression(model, NPV[(y, y_k) in zip(years, year_indices)], (1/(1+ρ)^(y-1))* (-replace_exp[y] - e_exp[y_k] - op_exp[y] + h_revenue[y_k]))
     
     @expression(model, factor[y in years], (1/(1+ρ)^(y-1)))
-    @expression(model, LCOH_num, λ_CAPEX + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
+    @expression(model, LCOH_num, cap_exp + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH_den, sum(factor[y]*sum(h[t] for t in y_k) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH, LCOH_num/LCOH_den)
 
@@ -248,7 +249,7 @@ function run_3st_opt_constant(θ::Electrolyzer, spp_array; gap=0.01)
     set_optimizer_attribute(model, "MIPGap", gap)
     # set_optimizer_attribute(model, "IterationLimit", 500000)
     # set_optimizer_attribute(model, "TimeLimit", 500)
-    optimize!(model)
+    solve && optimize!(model)
 
     return model
 end
@@ -370,7 +371,7 @@ function run_2st_opt(θ::Electrolyzer, spp_array; gap=0.01)
     # set_optimizer_attribute(model, "TimeLimit", 500)
 
     @expression(model, factor[y in years], (1/(1+ρ)^(y-1)))
-    @expression(model, LCOH_num, λ_CAPEX + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
+    @expression(model, LCOH_num, cap_exp + sum(factor[y]*(e_exp[y_k] + op_exp[y] + replace_exp[y]) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH_den, sum(factor[y]*sum(h[t] for t in y_k) for (y, y_k) in zip(years, year_indices)))
     @expression(model, LCOH, LCOH_num/LCOH_den)
 

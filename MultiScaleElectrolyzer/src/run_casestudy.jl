@@ -9,7 +9,7 @@ using CPUTime
 DAM_10yr = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_DAM_AVG_2014-2024.xlsx", "Sheet1"))
 spp_arr_DAM = Float64.(DAM_10yr[:, "SettlementPointPrice"])
 
-DAM_10yr_pan = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_PAN_2014-2024.xlsx", "Sheet1"))
+DAM_10yr_pan = DataFrame(XLSX.readtable((@__DIR__)*"/../data/ERCOT_DAM_PAN_2014-2024.xlsx", "Sheet1"))
 spp_arr_DAM_pan = Float64.(DAM_10yr_pan[:, "SettlementPointPrice"])
 
 DAM_22yr_avg = vcat(spp_arr_DAM, spp_arr_DAM)
@@ -42,19 +42,17 @@ t_base_avg = @CPUelapsed basecase_avg = run_3st_opt(θ_basecase, DAM_22yr_avg)
 t_base_pan = @CPUelapsed basecase_pan = run_3st_opt(θ_basecase, DAM_22yr_pan)
 
 # Non-Flexible
-# t_base_avg_constant = @CPUelapsed basecase_avg_constant = run_3st_opt_constant(θ_basecase, DAM_22yr_avg)
-# t_base_pan_constant = @CPUelapsed basecase_pan_constant = run_3st_opt_constant(θ_basecase, DAM_22yr_pan)
-# t_distrib = @CPUelapsed basecase_distr_constant = run_3st_opt_constant(θ_basecase, distrib_22yr)
+t_base_avg_constant = @CPUelapsed basecase_avg_constant = run_3st_opt_constant(θ_basecase, DAM_22yr_avg)
+t_base_pan_constant = @CPUelapsed basecase_pan_constant = run_3st_opt_constant(θ_basecase, DAM_22yr_pan)
+t_distrib = @CPUelapsed basecase_distr_constant = run_3st_opt_constant(θ_basecase, distrib_22yr)
 
 
-# Save the results 
-# Degradation
-save_path = (@__DIR__)*"/data/test/"
+# Save the results to data/ercot/ (the files read by the plotting scripts)
 # Flexible
-pop_and_save(basecase_avg, t_base_avg, θ_basecase, "../data/test/basecase_avg.JSON")
-pop_and_save(basecase_pan, t_base_pan, θ_basecase, "../data/test/basecase_pan.JSON")
+pop_and_save(basecase_avg, t_base_avg, θ_basecase, "../data/ercot/base_avg.JSON")
+pop_and_save(basecase_pan, t_base_pan, θ_basecase, "../data/ercot/base_pan.JSON")
 
 # Non-Flexible
-# pop_and_save(basecase_avg_constant, t_base_avg_constant, θ_basecase, "../data/test/basecase_avg_constant.JSON")
-# pop_and_save(basecase_pan_constant, t_base_pan_constant, θ_basecase, "../data/test/basecase_pan_constant.JSON")
-# pop_and_save(basecase_distr_constant, t_distrib, θ_basecase, "../data/test/basecase_distrib_constant.JSON")
+pop_and_save(basecase_avg_constant, t_base_avg_constant, θ_basecase, "../data/ercot/base_avg_constant.JSON")
+pop_and_save(basecase_pan_constant, t_base_pan_constant, θ_basecase, "../data/ercot/base_pan_constant.JSON")
+pop_and_save(basecase_distr_constant, t_distrib, θ_basecase, "../data/ercot/base_distr_constant.JSON")
