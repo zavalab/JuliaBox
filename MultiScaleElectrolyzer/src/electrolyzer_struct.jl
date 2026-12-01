@@ -14,7 +14,7 @@ struct Electrolyzer
 
     # Economics
     λ_H::Float64 # cost of hydrogen $/kg
-    λ_OPEX::Float64 # cost of operation of stack $/kg
+    λ_OPEX::Float64 # fixed O&M cost of the plant $/yr
     λ_CAPEX_Plant::Float64 # cost of stack $
     λ_CAPEX_Stack::Float64 # cost of stack $
     i::Float64 # discount rate %
@@ -51,7 +51,7 @@ struct Electrolyzer
 
         CRF = (i * (1 + i)^ℓ)/((1 + i)^ℓ - 1)
         λ_CAPEX_yearly = CRF * λ_CAPEX_Plant * ϕ
-        λ_OPEX = λ_CAPEX_yearly * 0.02 # H. Nami et al 2022
+        λ_OPEX = 0.02 * λ_CAPEX_Plant * ϕ # 2% of total CAPEX per year (maintenance), H. Nami et al 2022 Table 8
 
         λ_CAPEX_replace =  λ_CAPEX_Stack * ϕ # H. Nami et al 2022 TODO: Check this figure and understand it better
 

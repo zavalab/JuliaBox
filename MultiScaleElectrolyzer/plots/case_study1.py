@@ -8,6 +8,7 @@ rcParams["font.serif"] = ["Computer Modern"]
 
 # Optional for clean math mode rendering
 rcParams["mathtext.fontset"] = "cm"
+rcParams["hatch.linewidth"] = 1.0
 
 
 # === Increase font sizes ===
@@ -21,7 +22,7 @@ rcParams["figure.titlesize"] = 16  # figure title
 
 def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_categories,
                                             revenue_data_input, expense_data_input, LCOH_data, npv_data, # Added LCOH_data
-                                            ylabel=r'Value $(\$MM$)', # Renamed to revenue/expense label
+                                            ylabel=r'Value $(\$MM)$', # Renamed to revenue/expense label
                                             lcoh_ylabel=r'LCOH ($\$/kg$)'): # New label for LCOH axis
     scenarios = np.array(scenarios)
     revenue_data = np.array(revenue_data_input)
@@ -49,33 +50,29 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
         hatch = revenue_hatches[i % len(revenue_hatches)] # Get the hatch
         
         ax1.bar(x - width/2, revenue_data[:, i], width, bottom=bottom, label=cat, 
-                color=color, edgecolor='darkblue', hatch=hatch) # ADDED hatch=hatch
+                color=color, edgecolor='#3d3a36', linewidth=0.8, hatch=hatch)
         
         bottom += revenue_data[:, i]
 
-    # Plot expense (as negative)
-    expense_hatches = ['//', 'xx', '..', '+', 'o']
+    # Plot expenses as a positive stack beside revenue. Muted earth tones with
+    # distinct lightness steps; white hatching keeps segments distinguishable
+    # in grayscale and the thin dark outline keeps the pale CAPEX segment
+    # visible against the white background.
+    expense_hatches = ['//', None, '..', None]
     bottom = np.zeros(n)
     expense_colors = [
-        '#FFB300',  # Amber (for 'Plant Capital')
-        '#E65100',  # Dark Orange (for 'Plant OPEX')
-        '#D48265',
-        '#8D6E63',   # Brown (for 'Electrolyzer Stack Replacement')
-        '#A1887F',   # A lighter, grayer-brown
+        '#BF9563',  # camel      (Electricity Expenses)
+        '#A94A34',  # terracotta (Stack Replacement)
+        '#DDD3C8',  # stone      (Plant CAPEX)
+        '#4F3B2E',  # umber      (Plant OPEX)
     ]
     for i, cat in enumerate(expense_categories):
-        # Using specific colors for expenses
-        # color = plt.cm.Reds(0.4 + i * 0.2) # Example: shades of red
-        # ax1.bar(x - width/2, -expense_data[:, i], width, bottom=-bottom, label=cat, color=color, edgecolor='maroon')
-        
-        # --- NEW ---
-        # color = plt.cm.Oranges(0.4 + i * 0.2) # CHANGED to Oranges
-        color = expense_colors[i % len(expense_colors)] # Get color from our new list
-        hatch = expense_hatches[i % len(expense_hatches)] # Get the hatch
-        
-        ax1.bar(x - width/2, -expense_data[:, i], width, bottom=-bottom, label=cat, 
-                color=color, edgecolor='black', hatch=hatch) # ADDED hatch=hatch
-        
+        color = expense_colors[i % len(expense_colors)]
+        hatch = expense_hatches[i % len(expense_hatches)]
+        ax1.bar(x + width/2, expense_data[:, i], width, bottom=bottom, label=cat,
+                color=color, edgecolor='white', linewidth=0, hatch=hatch)
+        ax1.bar(x + width/2, expense_data[:, i], width, bottom=bottom,
+                facecolor='none', edgecolor='#3d3a36', linewidth=0.8)
         bottom += expense_data[:, i]
 
     # Profit bar
@@ -85,30 +82,26 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
     # total_expense = expense_data.sum(axis=1) # Sum of absolute expense categories for each scenario
     # profit = total_revenue - total_expense # Profit is revenue minus absolute expenses
 
-    profit_bars = ax1.bar(x + width/2, npv_data.flatten(), width, label='Net Present Value', color='black', edgecolor='black')
+    # NPV row below the zero line: one "NPV =" header inside the left edge, then
+    # each scenario's value centered under its revenue/expense pair
+    npv_y = -2.4
+    ax1.text(-0.92, npv_y, r"\textbf{NPV =}", ha='left', va='center', fontsize=16, color='black')
+    for xi, val in zip(x, npv_data.flatten()):
+        sign = "$-$" if val < 0 else ""
+        ax1.text(xi, npv_y, rf"\textbf{{{sign}\${abs(val):1.2f}MM}}",
+                 ha='center', va='center', fontsize=16, color='black')
 
-    for bar, val in zip(profit_bars, npv_data.flatten()):
-        # Adjusted text position for clarity and LaTeX formatting
-        # Using a fixed offset for simplicity as requested, but a dynamic one is often better
-        text_offset = 0.35 # Adjust this value if labels overlap
-        if val >= 0:
-            text_pos = bar.get_height() + text_offset 
-            va = 'bottom'
-        else:
-            text_pos = bar.get_height() - text_offset -0.2
-            va = 'top'
-        ax1.text(bar.get_x() + bar.get_width()/2, text_pos, f"\\${val:1.2f}MM",
-        ha='center', va=va, fontsize=12) # usetex=True is set globally
-        
     # Formatting for ax1 (primary y-axis)
     ax1.axhline(0, color='black', linewidth=0.8)
     ax1.set_xticks(x)
     ax1.set_xticklabels(scenarios)
     ax1.set_ylabel(ylabel)
-    ax1.set_yticks(np.linspace(-30, 30, num = 13))
+    ax1.set_ylim(-5, 42)
+    ax1.set_xlim(-0.97, n - 0.3) # room on the left for the NPV row header
+    ax1.set_yticks(np.linspace(0, 40, num = 9))
 
     # --- ADD THIS BLOCK FOR LCOH PLOT AND AXIS ---
-    lcoh_color = '#007FFF' # A distinct blue for LCOH
+    lcoh_color = '#2CA02C' # Green — distinct from blue revenue and orange/brown expense bars
     lcoh_marker = 'o'
     lcoh_markersize = 8
     lcoh_linestyle = 'None'
@@ -129,7 +122,9 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
     lower_bound = max(0.0, lcoh_min - lcoh_range * 0.1) # 10% buffer below min, but not < 0
     upper_bound = lcoh_max + lcoh_range * 0.1 # 10% buffer above max
     
-    ax2.set_ylim(0, 6)
+    # Line up LCOH zero with the value axis zero (ax1 spans -5 to 42)
+    ax2.set_ylim(-4.6 * 5/42, 4.6)
+    ax2.set_yticks(np.arange(0, 4.6, 0.5))
     # --- End of lines to change ---
 
     def lcoh_formatter(x, pos):
@@ -155,10 +150,11 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
     #              ha='center', va='bottom', color=lcoh_color, 
     #              fontsize=11, fontweight='bold')
     # Add text labels with a white background box
-    y_offset = 0.35
+    # Labels sit left of each dot so they clear the NPV value labels
+    x_offset = 0.06
     for i, val in enumerate(lcoh_flat):
-        ax2.text(x[i], val - y_offset, rf'\textbf{{\Large \$}}{val:.2f}', 
-                 ha='center', va='bottom', color=lcoh_color, 
+        ax2.text(x[i] - x_offset, val, rf'\textbf{{\Large \$}}{val:.2f}', 
+                 ha='right', va='center', color=lcoh_color, 
                  fontsize=16, fontweight='bold',
                  # The 'bbox' adds the white background
                  bbox=dict(facecolor='white', 
@@ -187,7 +183,11 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
 
     plt.subplots_adjust(bottom=0.15, right=0.78, top=0.95, left=0.07)
 # Example: Adding a "Market Type" category below the scenarios
-    group_labels = ['ERCOT Average', 'Panhandle Node', 'Distribution Pricing']
+    # Dotted vertical separators between price profile groups
+    for sep_x in [1.5, 3.5]:
+        ax1.axvline(x=sep_x, color='gray', linestyle=':', linewidth=1.5, zorder=0)
+
+    group_labels = ['DAM Hub Average', 'DAM Panhandle Node', 'Distribution Pricing']
     group_positions = [0.5, 2.5, 4] # X-coordinates between the bars
 
     for pos, label in zip(group_positions, group_labels):
@@ -204,31 +204,39 @@ def plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_catego
 # -------------------------------
 scenarios = ['Flexible', 'Non-Flexible', 'Flexible', 'Non-Flexible', 'Non-Flexible']
 revenue_categories = ['Hydrogen Revenue']
-expense_categories = ['Plant CAPEX', 'Plant OPEX', 'Stack Replacement', 'Electricity Expenses']
+expense_categories = ['Electricity Expenses', 'Stack Replacement', 'Plant CAPEX', 'Plant OPEX']
+# Recomputed from the saved dispatch + prices: flexible runs from
+# data/ercot/rerun/base_{avg,pan}.JSON, non-flexible from data/ercot/base_*_constant.JSON.
+# Fixed OPEX is 2% of total plant CAPEX per year (0.02·λ_CAPEX_Plant·ϕ = $79,904/yr);
+# the saved objectives used 2% of the annualized CAPEX, which only shifts NPV/LCOH.
+# Undiscounted 22-year H2 revenue (λ_H · Σh)
 revenue_data = np.array([
-[2.553647E7],[2.9829243905890103e7], [2.5619466E7], [2.9829243905890103e7], [2.9829243905890103e7]
+[2.740260e7],[2.895412e7], [2.753260e7], [2.895412e7], [2.895412e7]
 ])/1000000
+# Undiscounted 22-year totals
 expense_data = np.array([
+    [1.281801e7, 1.914527e7, 1.196219e7, 1.814403e7, 3.059430e7], #electricity
+    [550000*2, 550000*2, 550000*2, 550000*2,550000*2], # replacement
     [3.9952E6,3.9952E6, 3.9952E6, 3.9952E6, 3.9952E6], #capex
-    [103479*22,103479*22,103479*22,103479*22,103479*22], #opex
-    [550000*2, 550000*3, 550000*2, 550000*3,550000*3], # replacement
-    [1.2818e7,	1.9145e7, 1.1959e7, 1.8144e7, 3.059430395994904e7] #electricity
+    [79904*22,79904*22,79904*22,79904*22,79904*22], #opex
 ])/1000000
 npv_data = np.array([
-    [8.6085e6],[5.910e6], # average market (flex, non)
-    [9.175e6],[6.485e6], # wind market
-    [-1.6301e6]
+    [3.6520e6],[0.9530e6], # average market (flex, non)
+    [4.2192e6],[1.5287e6], # wind market
+    [-6.5867e6]
 ])/1000000
 
+# Plant CAPEX counted as λ_CAPEX_Plant·ϕ (the LCOH stored in the JSONs predates
+# both the CAPEX and the OPEX fixes)
 LCOH_data = np.array([
-    [3.44],[3.86], # average market (flex, non)
-    [3.34],[3.77], # wind market
-    [5.10]
+    [2.37],[2.84], # average market (flex, non)
+    [2.27],[2.75], # wind market
+    [4.08]
 ])
 
 
 
-# plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_categories, revenue_data, expense_data, LCOH_data, npv_data)
+plot_DAM_flex_nonflex_bar_LCOH(scenarios, revenue_categories, expense_categories, revenue_data, expense_data, LCOH_data, npv_data)
 
 def create_comparison_plot(
     profiles,
